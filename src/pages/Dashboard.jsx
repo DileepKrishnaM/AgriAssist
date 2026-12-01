@@ -1,93 +1,165 @@
 import { Link } from "react-router-dom";
 import "./Dashboard.css";
 
+function getUserName() {
+  try {
+    const raw = localStorage.getItem("user");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.name || null;
+  } catch {
+    return null;
+  }
+}
+
 function Dashboard() {
+  const userName = getUserName();
+  const today = new Date().toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
   return (
     <div className="dash">
-      <header className="dash-head">
-        <h1>Welcome to AgriAssist</h1>
-        <p>Choose a tool to get started.</p>
-      </header>
+      <div className="dash-inner">
+        <nav className="dash-nav" aria-label="Primary">
+          <div className="dash-brand">
+            <span className="dash-brand-mark" aria-hidden="true">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+                <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+              </svg>
+            </span>
+            <span>AgriAssist</span>
+          </div>
+          <span className="dash-date">{today}</span>
+        </nav>
 
-      <div className="dash-grid">
-        <Link to="/weather" className="dash-card">
-          <svg
-            className="dash-card-icon"
-            width="36"
-            height="36"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 3v1.5M4.2 6.2l1 1M19.8 6.2l-1 1M3 12h1.5" />
-            <path d="M8 12a4 4 0 0 1 7.2-2.4" />
-            <path d="M7 20a3.5 3.5 0 0 1-.4-6.98A5 5 0 0 1 16.2 12.5 3.75 3.75 0 0 1 16.5 20H7z" />
-          </svg>
+        <header className="dash-hero">
+          <div className="dash-hero-content">
+            <span className="dash-pill">Smart Farming Hub</span>
+            <h1>
+              {userName ? `Welcome back, ${userName}` : "Welcome to AgriAssist"}
+            </h1>
+            <p>
+              Check real-time local weather advisories and connect with fellow
+              farmers across the community.
+            </p>
+          </div>
+        </header>
 
-          <h2>Weather</h2>
-          <p>Current conditions and a 5-day forecast for your location.</p>
+        <section className="dash-section" aria-labelledby="dash-tools-title">
+          <div className="dash-section-head">
+            <h2 id="dash-tools-title">Your Tools</h2>
+            <p>Select a workspace to get started</p>
+          </div>
 
-          <span className="dash-card-cta">
-            View forecast
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M9 6l6 6-6 6" />
-            </svg>
-          </span>
-        </Link>
-      </div>
-      <div className="dash-grid">
-        <Link to="/community" className="dash-card">
-          <svg
-            className="dash-card-icon"
-            width="36"
-            height="36"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 3v1.5M4.2 6.2l1 1M19.8 6.2l-1 1M3 12h1.5" />
-            <path d="M8 12a4 4 0 0 1 7.2-2.4" />
-            <path d="M7 20a3.5 3.5 0 0 1-.4-6.98A5 5 0 0 1 16.2 12.5 3.75 3.75 0 0 1 16.5 20H7z" />
-          </svg>
+          <div className="dash-grid">
+            <Link to="/weather" className="dash-card dash-card--weather">
+              <div className="dash-card-top">
+                <div className="dash-card-icon dash-card-icon--weather">
+                  <svg
+                    width="28"
+                    height="28"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 3v1.5M4.2 6.2l1 1M19.8 6.2l-1 1M3 12h1.5" />
+                    <path d="M8 12a4 4 0 0 1 7.2-2.4" />
+                    <path d="M7 20a3.5 3.5 0 0 1-.4-6.98A5 5 0 0 1 16.2 12.5 3.75 3.75 0 0 1 16.5 20H7z" />
+                  </svg>
+                </div>
+                <span className="dash-card-badge">Live Forecast</span>
+              </div>
 
-          <h2>Community Page</h2>
-          <p>Connect with other farmers and share your knowledge.</p>
+              <h3>Weather &amp; Advisory</h3>
+              <p>
+                Current field conditions, rain probability, and a 5-day forecast
+                tailored for farm planning.
+              </p>
 
-          <span className="dash-card-cta">
-            Join Community
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M9 6l6 6-6 6" />
-            </svg>
-          </span>
-        </Link>
+              <span className="dash-card-cta">
+                View forecast
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </span>
+            </Link>
+
+            <Link to="/community" className="dash-card dash-card--community">
+              <div className="dash-card-top">
+                <div className="dash-card-icon dash-card-icon--community">
+                  <svg
+                    width="28"
+                    height="28"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </div>
+                <span className="dash-card-badge">Forum</span>
+              </div>
+
+              <h3>Farmer Community</h3>
+              <p>
+                Share crop updates, upload field photos or videos, and discuss
+                solutions with other farmers.
+              </p>
+
+              <span className="dash-card-cta">
+                Open community
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </span>
+            </Link>
+          </div>
+        </section>
       </div>
     </div>
   );

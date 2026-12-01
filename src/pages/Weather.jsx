@@ -59,13 +59,13 @@ const formatDay = (dateStr, index) => {
 function Weather() {
   const [city, setCity] = useState("");
   const [locationLoading, setLocationLoading] = useState(true);
-  const [coordinates, setCoordinates] = useState(null);
   const [weather, setWeather] = useState(null);
   const [forecast, setForecast] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const fetchWeather = async () => {
+    if (!city.trim()) return;
     try {
       setLoading(true);
       setError("");
@@ -108,13 +108,11 @@ function Weather() {
       return;
     }
 
+    setLocationLoading(true);
+
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         const { latitude, longitude } = position.coords;
-        setCoordinates({
-          latitude,
-          longitude,
-        });
 
         try {
           setLoading(true);
@@ -246,164 +244,245 @@ function Weather() {
 
   return (
     <div className="weather-container">
-      <header className="wx-top">
-        <div>
-          <Link to="/dashboard" className="wx-back">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M15 6l-6 6 6 6" />
-            </svg>
-            Back to dashboard
-          </Link>
-          <h1 className="wx-brand">Weather</h1>
-        </div>
-
-        {/* City Search */}
-        <form className="wx-search" onSubmit={handleSearch} role="search">
-          <label htmlFor="wx-city" className="wx-sr">
-            Search for a place
-          </label>
-          <input
-            id="wx-city"
-            type="text"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder="Search village, town or city"
-          />
-          <button type="submit" disabled={loading}>
-            {loading ? "Loading…" : "Search"}
-          </button>
-        </form>
-      </header>
-
-      {error && (
-        <p className="weather-error" role="alert">
-          {error}
-        </p>
-      )}
-
-      {locationLoading && !weather && !error && (
-        <p className="wx-status">Finding weather for your location…</p>
-      )}
-
-      {/* Current Weather + advice */}
-      {weather && (
-        <section
-          className="wx-now"
-          aria-label={`Current weather in ${weather.city}`}
-        >
-          <div className="wx-now-main">
-            <p className="wx-place">
-              {weather.city}, {weather.country}
-            </p>
-            <p className="wx-temp">
-              {Math.round(weather.temperature)}
-              <span>°C</span>
-            </p>
-            <p className="wx-cond">
-              <WeatherIcon description={weather.description} size={28} />
-              {weather.description}
-            </p>
-            <dl className="wx-stats">
-              <div>
-                <dt>Feels like</dt>
-                <dd>{Math.round(weather.feelsLike)}°C</dd>
-              </div>
-              <div>
-                <dt>Humidity</dt>
-                <dd>{weather.humidity}%</dd>
-              </div>
-              <div>
-                <dt>Wind</dt>
-                <dd>{weather.windSpeed} m/s</dd>
-              </div>
-            </dl>
+      <div className="wx-inner">
+        <header className="wx-top">
+          <div className="wx-title-group">
+            <Link to="/dashboard" className="wx-back">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M19 12H5M12 19l-7-7 7-7" />
+              </svg>
+              Dashboard
+            </Link>
+            <h1 className="wx-brand">Weather &amp; Advisory</h1>
           </div>
 
-          {advice && (
-            <aside className={`weather-advice weather-advice--${advice.tone}`}>
-              <h2>{advice.title}</h2>
-              <p>{advice.message}</p>
-            </aside>
-          )}
-        </section>
-      )}
+          {/* City Search + GPS */}
+          <div className="wx-controls">
+            <form className="wx-search" onSubmit={handleSearch} role="search">
+              <label htmlFor="wx-city" className="wx-sr">
+                Search for a place
+              </label>
+              <svg
+                className="wx-search-icon"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                id="wx-city"
+                type="text"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="Search village, town or city"
+              />
+              <button type="submit" disabled={loading}>
+                {loading ? "Loading…" : "Search"}
+              </button>
+            </form>
 
-      {/* Forecast */}
-      {fiveDayForecast.length > 0 && (
-        <section aria-labelledby="wx-forecast-title">
-          <h2 id="wx-forecast-title" className="wx-h2">
-            Next 5 days
-          </h2>
-          <p className="wx-hint">
-            Taller blue bars mean a higher chance of rain.
+            <button
+              type="button"
+              className="wx-locate-btn"
+              onClick={getUserLocation}
+              disabled={loading}
+              title="Use current GPS location"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+              <span>Locate</span>
+            </button>
+          </div>
+        </header>
+
+        {error && (
+          <p className="weather-error" role="alert">
+            {error}
           </p>
+        )}
 
-          <ol className="weather-forecast">
-            {fiveDayForecast.map(([date, items], index) => {
-              const temperatures = items.map((item) => item.temperature);
+        {locationLoading && !weather && !error && (
+          <div className="wx-status">
+            <span className="wx-spinner" aria-hidden="true" />
+            Finding weather for your location…
+          </div>
+        )}
 
-              const maxTemperature = Math.max(...temperatures);
-
-              const minTemperature = Math.min(...temperatures);
-
-              const maxRainProbability = Math.max(
-                ...items.map((item) => item.rainProbability),
-              );
-
-              const mainCondition = items[Math.floor(items.length / 2)];
-
-              const rainPercent = Math.round(maxRainProbability * 100);
-              const day = formatDay(date, index);
-
-              return (
-                <li
-                  className={`forecast-card${rainPercent >= 60 ? " is-wet" : ""}`}
-                  key={date}
-                >
-                  <p className="forecast-day">{day.name}</p>
-                  <p className="forecast-date">{day.date}</p>
-
-                  <div className="forecast-icon">
-                    <WeatherIcon
-                      description={mainCondition.description}
-                      size={32}
-                    />
-                  </div>
-
-                  <p className="forecast-condition">
-                    {mainCondition.description}
+        {/* Current Weather + advice */}
+        {weather && (
+          <section
+            className="wx-now"
+            aria-label={`Current weather in ${weather.city}`}
+          >
+            <div className="wx-now-main">
+              <div className="wx-now-header">
+                <div>
+                  <p className="wx-place">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                      <circle cx="12" cy="10" r="3" />
+                    </svg>
+                    {weather.city}, {weather.country}
                   </p>
+                  <p className="wx-cond">{weather.description}</p>
+                </div>
+                <div className="wx-hero-icon">
+                  <WeatherIcon description={weather.description} size={52} />
+                </div>
+              </div>
 
-                  <div
-                    className="forecast-bar"
-                    role="img"
-                    aria-label={`${rainPercent}% chance of rain`}
+              <p className="wx-temp">
+                {Math.round(weather.temperature)}
+                <span>°C</span>
+              </p>
+
+              <dl className="wx-stats">
+                <div className="wx-stat-tile">
+                  <dt>Feels like</dt>
+                  <dd>{Math.round(weather.feelsLike)}°C</dd>
+                </div>
+                <div className="wx-stat-tile">
+                  <dt>Humidity</dt>
+                  <dd>{weather.humidity}%</dd>
+                </div>
+                <div className="wx-stat-tile">
+                  <dt>Wind speed</dt>
+                  <dd>{weather.windSpeed} m/s</dd>
+                </div>
+              </dl>
+            </div>
+
+            {advice && (
+              <aside className={`weather-advice weather-advice--${advice.tone}`}>
+                <div className="wx-advice-head">
+                  <span className="wx-advice-badge">
+                    {advice.tone === "watch" ? "Field Alert" : "Optimal"}
+                  </span>
+                </div>
+                <h2>{advice.title}</h2>
+                <p>{advice.message}</p>
+              </aside>
+            )}
+          </section>
+        )}
+
+        {/* Forecast */}
+        {fiveDayForecast.length > 0 && (
+          <section className="wx-forecast-sec" aria-labelledby="wx-forecast-title">
+            <div className="wx-forecast-head">
+              <div>
+                <h2 id="wx-forecast-title" className="wx-h2">
+                  5-Day Outlook
+                </h2>
+                <p className="wx-hint">
+                  Plan irrigation and spraying around upcoming rain chances.
+                </p>
+              </div>
+            </div>
+
+            <ol className="weather-forecast">
+              {fiveDayForecast.map(([date, items], index) => {
+                const temperatures = items.map((item) => item.temperature);
+                const maxTemperature = Math.max(...temperatures);
+                const minTemperature = Math.min(...temperatures);
+                const maxRainProbability = Math.max(
+                  ...items.map((item) => item.rainProbability),
+                );
+                const mainCondition = items[Math.floor(items.length / 2)];
+                const rainPercent = Math.round(maxRainProbability * 100);
+                const day = formatDay(date, index);
+
+                return (
+                  <li
+                    className={`forecast-card${rainPercent >= 60 ? " is-wet" : ""}`}
+                    key={date}
                   >
-                    <span style={{ height: `${Math.max(rainPercent, 3)}%` }} />
-                  </div>
+                    <div className="forecast-top">
+                      <div>
+                        <p className="forecast-day">{day.name}</p>
+                        <p className="forecast-date">{day.date}</p>
+                      </div>
+                      <div className="forecast-icon">
+                        <WeatherIcon
+                          description={mainCondition.description}
+                          size={30}
+                        />
+                      </div>
+                    </div>
 
-                  <p className="forecast-rain">{rainPercent}% rain</p>
+                    <p className="forecast-condition">
+                      {mainCondition.description}
+                    </p>
 
-                  <p className="forecast-temperature">
-                    {Math.round(minTemperature)}° – {Math.round(maxTemperature)}
-                    °
-                  </p>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
+                    <div className="forecast-temps">
+                      <span className="forecast-temp-max">
+                        {Math.round(maxTemperature)}°
+                      </span>
+                      <span className="forecast-temp-min">
+                        / {Math.round(minTemperature)}°
+                      </span>
+                    </div>
+
+                    <div className="forecast-rain-wrap">
+                      <div className="forecast-rain-meta">
+                        <span>Rain</span>
+                        <span className="forecast-rain">{rainPercent}%</span>
+                      </div>
+                      <div
+                        className="forecast-bar"
+                        role="img"
+                        aria-label={`${rainPercent}% chance of rain`}
+                      >
+                        <span style={{ width: `${Math.max(rainPercent, 4)}%` }} />
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        )}
+      </div>
     </div>
   );
 }
