@@ -6,6 +6,7 @@ import Dashboard from "./pages/Dashboard";
 import Weather from "./pages/Weather";
 
 import CommunityDashboard from "./pages/CommunityDashboard";
+import FinanceDashboard from "./pages/FinanceDashboard";
 
 function App() {
   return (
@@ -25,6 +26,7 @@ function App() {
                  />
 
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/finance" element={<FinanceDashboard />} />
       </Routes>
     </BrowserRouter>
   );

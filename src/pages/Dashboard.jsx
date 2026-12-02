@@ -158,6 +158,50 @@ function Dashboard() {
                 </svg>
               </span>
             </Link>
+
+            <Link to="/finance" className="dash-card dash-card--finance">
+              <div className="dash-card-top">
+                <div className="dash-card-icon dash-card-icon--community">
+                  <svg
+                    width="28"
+                    height="28"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                  </svg>
+                </div>
+                <span className="dash-card-badge">Finance</span>
+              </div>
+
+              <h3>Expenses &amp; Profit/Loss</h3>
+              <p>
+                Track cultivation expenses, record crop sales, and monitor net
+                profit across seasons.
+              </p>
+
+              <span className="dash-card-cta">
+                Open finance
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </span>
+            </Link>
           </div>
         </section>
       </div>

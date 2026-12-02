@@ -8,6 +8,9 @@ const authRoutes = require("./routes/authRoutes");
 
 const weatherRoutes = require("./routes/weatherRoutes");
 const communityRoutes = require("./routes/communityRoutes");
+const expenseRoutes = require("./routes/expenseRoutes");
+const revenueRoutes = require("./routes/revenueRoutes");
+const financeRoutes = require("./routes/financeRoutes");
 
 // ===============================
 // Connect Database
@@ -41,6 +44,9 @@ app.get("/", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/weather", weatherRoutes);
 app.use("/api/community", communityRoutes);
+app.use("/api/expenses", expenseRoutes);
+app.use("/api/revenues", revenueRoutes);
+app.use("/api/finance", financeRoutes);
 
 // ===============================
 // Handle Invalid Routes
