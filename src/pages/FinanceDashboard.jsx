@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { Link } from "react-router-dom";
+import { API_BASE_URL } from "../config/api";
 import "./FinanceDashboard.css";
-
-const API_BASE = "http://localhost:5000/api";
 
 const EXPENSE_CATEGORIES = [
   "Seeds",
@@ -19,6 +18,7 @@ const EXPENSE_CATEGORIES = [
 
 const PAYMENT_METHODS = ["Cash", "UPI", "Bank Transfer", "Other"];
 const QUANTITY_UNITS = ["Kg", "Quintal", "Ton"];
+const TRANSACTIONS_PER_PAGE = 20;
 
 const formatCurrency = (amount) =>
   `₹${Number(amount || 0).toLocaleString("en-IN", {
@@ -37,6 +37,12 @@ const formatDisplayDate = (dateVal) =>
     month: "short",
     year: "numeric",
   });
+
+const getCropQuantities = (crop) =>
+  crop.quantityByUnit ||
+  (crop.quantityUnit
+    ? { [crop.quantityUnit]: crop.totalQuantitySold }
+    : {});
 
 const emptyExpenseForm = () => ({
   category: "Seeds",
@@ -58,6 +64,37 @@ const emptyRevenueForm = () => ({
   notes: "",
 });
 
+function PaginationControls({ pagination, onPageChange, label }) {
+  if (!pagination || pagination.totalPages <= 1) return null;
+
+  return (
+    <div className="fin-pagination" aria-label={`${label} pagination`}>
+      <span>
+        {pagination.total} records · Page {pagination.page} of{" "}
+        {pagination.totalPages}
+      </span>
+      <div className="fin-row-actions">
+        <button
+          type="button"
+          className="fin-btn fin-btn--expense fin-btn--sm"
+          disabled={pagination.page <= 1}
+          onClick={() => onPageChange(pagination.page - 1)}
+        >
+          Previous
+        </button>
+        <button
+          type="button"
+          className="fin-btn fin-btn--expense fin-btn--sm"
+          disabled={pagination.page >= pagination.totalPages}
+          onClick={() => onPageChange(pagination.page + 1)}
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function FinanceDashboard() {
   const [summary, setSummary] = useState({
     totalExpenses: 0,
@@ -75,6 +112,20 @@ function FinanceDashboard() {
   const [recentTransactions, setRecentTransactions] = useState([]);
   const [expenses, setExpenses] = useState([]);
   const [revenues, setRevenues] = useState([]);
+  const [expensePage, setExpensePage] = useState(1);
+  const [revenuePage, setRevenuePage] = useState(1);
+  const [expensePagination, setExpensePagination] = useState({
+    total: 0,
+    page: 1,
+    limit: TRANSACTIONS_PER_PAGE,
+    totalPages: 1,
+  });
+  const [revenuePagination, setRevenuePagination] = useState({
+    total: 0,
+    page: 1,
+    limit: TRANSACTIONS_PER_PAGE,
+    totalPages: 1,
+  });
 
   const [activeTab, setActiveTab] = useState("recent");
   const [activeForm, setActiveForm] = useState(null); // "expense" | "revenue" | null
@@ -97,13 +148,11 @@ function FinanceDashboard() {
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("token");
-    return { Authorization: `Bearer ${token}` };
+    return token ? { Authorization: `Bearer ${token}` } : {};
   };
 
   const loadFinanceData = useCallback(async () => {
     try {
-      setLoading(true);
-      setError("");
       const headers = getAuthHeaders();
 
       const filterParams = {};
@@ -119,24 +168,32 @@ function FinanceDashboard() {
 
       const [sumRes, monRes, catRes, cropRes, recRes, expRes, revRes] =
         await Promise.all([
-          axios.get(`${API_BASE}/finance/summary`, { headers }),
-          axios.get(`${API_BASE}/finance/monthly`, {
+          axios.get(`${API_BASE_URL}/finance/summary`, { headers }),
+          axios.get(`${API_BASE_URL}/finance/monthly`, {
             headers,
             params: { year },
           }),
-          axios.get(`${API_BASE}/finance/category-breakdown`, { headers }),
-          axios.get(`${API_BASE}/finance/crop-performance`, { headers }),
-          axios.get(`${API_BASE}/finance/recent-transactions`, {
+          axios.get(`${API_BASE_URL}/finance/category-breakdown`, { headers }),
+          axios.get(`${API_BASE_URL}/finance/crop-performance`, { headers }),
+          axios.get(`${API_BASE_URL}/finance/recent-transactions`, {
             headers,
             params: { limit: 15 },
           }),
-          axios.get(`${API_BASE}/expenses`, {
+          axios.get(`${API_BASE_URL}/expenses`, {
             headers,
-            params: { ...filterParams, limit: 50 },
+            params: {
+              ...filterParams,
+              page: expensePage,
+              limit: TRANSACTIONS_PER_PAGE,
+            },
           }),
-          axios.get(`${API_BASE}/revenues`, {
+          axios.get(`${API_BASE_URL}/revenues`, {
             headers,
-            params: { ...revParams, limit: 50 },
+            params: {
+              ...revParams,
+              page: revenuePage,
+              limit: TRANSACTIONS_PER_PAGE,
+            },
           }),
         ]);
 
@@ -147,6 +204,22 @@ function FinanceDashboard() {
       setRecentTransactions(recRes.data.transactions || []);
       setExpenses(expRes.data.expenses || []);
       setRevenues(revRes.data.revenues || []);
+      setExpensePagination(
+        expRes.data.pagination || {
+          total: expRes.data.expenses?.length || 0,
+          page: expensePage,
+          limit: TRANSACTIONS_PER_PAGE,
+          totalPages: 1,
+        }
+      );
+      setRevenuePagination(
+        revRes.data.pagination || {
+          total: revRes.data.revenues?.length || 0,
+          page: revenuePage,
+          limit: TRANSACTIONS_PER_PAGE,
+          totalPages: 1,
+        }
+      );
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -155,15 +228,31 @@ function FinanceDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [year, filters]);
+  }, [year, filters, expensePage, revenuePage]);
 
   useEffect(() => {
-    loadFinanceData();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadFinanceData();
+    });
+
+    return () => {
+      active = false;
+    };
   }, [loadFinanceData]);
+
+  const updateFilters = (key, value) => {
+    setLoading(true);
+    setError("");
+    setExpensePage(1);
+    setRevenuePage(1);
+    setFilters((current) => ({ ...current, [key]: value }));
+  };
 
   const handleExpenseSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
+    setLoading(true);
     setError("");
     setSuccessMsg("");
     try {
@@ -172,12 +261,12 @@ function FinanceDashboard() {
         amount: Number(expenseForm.amount),
       };
       if (editingExpenseId) {
-        await axios.put(`${API_BASE}/expenses/${editingExpenseId}`, payload, {
+        await axios.put(`${API_BASE_URL}/expenses/${editingExpenseId}`, payload, {
           headers: getAuthHeaders(),
         });
         setSuccessMsg("Expense updated successfully.");
       } else {
-        await axios.post(`${API_BASE}/expenses`, payload, {
+        await axios.post(`${API_BASE_URL}/expenses`, payload, {
           headers: getAuthHeaders(),
         });
         setSuccessMsg("Expense added successfully.");
@@ -190,12 +279,14 @@ function FinanceDashboard() {
       setError(err.response?.data?.message || "Failed to save expense.");
     } finally {
       setSubmitting(false);
+      setLoading(false);
     }
   };
 
   const handleRevenueSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
+    setLoading(true);
     setError("");
     setSuccessMsg("");
     try {
@@ -205,12 +296,12 @@ function FinanceDashboard() {
         pricePerUnit: Number(revenueForm.pricePerUnit),
       };
       if (editingRevenueId) {
-        await axios.put(`${API_BASE}/revenues/${editingRevenueId}`, payload, {
+        await axios.put(`${API_BASE_URL}/revenues/${editingRevenueId}`, payload, {
           headers: getAuthHeaders(),
         });
         setSuccessMsg("Revenue updated successfully.");
       } else {
-        await axios.post(`${API_BASE}/revenues`, payload, {
+        await axios.post(`${API_BASE_URL}/revenues`, payload, {
           headers: getAuthHeaders(),
         });
         setSuccessMsg("Revenue recorded successfully.");
@@ -223,33 +314,52 @@ function FinanceDashboard() {
       setError(err.response?.data?.message || "Failed to save revenue.");
     } finally {
       setSubmitting(false);
+      setLoading(false);
     }
   };
 
   const handleDeleteExpense = async (id) => {
     if (!window.confirm("Delete this expense record?")) return;
+    setLoading(true);
+    setError("");
     try {
-      await axios.delete(`${API_BASE}/expenses/${id}`, {
+      await axios.delete(`${API_BASE_URL}/expenses/${id}`, {
         headers: getAuthHeaders(),
       });
       setSuccessMsg("Expense deleted.");
       await loadFinanceData();
     } catch (err) {
       setError(err.response?.data?.message || "Failed to delete expense.");
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleDeleteRevenue = async (id) => {
     if (!window.confirm("Delete this revenue record?")) return;
+    setLoading(true);
+    setError("");
     try {
-      await axios.delete(`${API_BASE}/revenues/${id}`, {
+      await axios.delete(`${API_BASE_URL}/revenues/${id}`, {
         headers: getAuthHeaders(),
       });
       setSuccessMsg("Revenue deleted.");
       await loadFinanceData();
     } catch (err) {
       setError(err.response?.data?.message || "Failed to delete revenue.");
+    } finally {
+      setLoading(false);
     }
+  };
+
+  const changeExpensePage = (page) => {
+    setLoading(true);
+    setExpensePage(page);
+  };
+
+  const changeRevenuePage = (page) => {
+    setLoading(true);
+    setRevenuePage(page);
   };
 
   const startEditExpense = (exp) => {
@@ -679,7 +789,10 @@ function FinanceDashboard() {
                 <select
                   aria-label="Select year"
                   value={year}
-                  onChange={(e) => setYear(Number(e.target.value))}
+                  onChange={(e) => {
+                    setLoading(true);
+                    setYear(Number(e.target.value));
+                  }}
                   style={{
                     padding: "6px 10px",
                     borderRadius: 8,
@@ -773,12 +886,12 @@ function FinanceDashboard() {
                     <th>Revenue</th>
                     <th>Net Profit / Loss</th>
                     <th>Margin</th>
-                    <th>Qty Sold</th>
+                    <th>Qty Sold (by unit)</th>
                   </tr>
                 </thead>
                 <tbody>
                   {crops.map((c) => (
-                    <tr key={c.cropName}>
+                    <tr key={c.cropId || c.cropName}>
                       <td>
                         <strong>{c.cropName}</strong>
                       </td>
@@ -792,7 +905,17 @@ function FinanceDashboard() {
                         <strong>{formatCurrency(c.netProfit)}</strong>
                       </td>
                       <td>{c.profitMargin}%</td>
-                      <td>{c.totalQuantitySold}</td>
+                      <td>
+                        {Object.entries(getCropQuantities(c)).length > 0
+                          ? Object.entries(getCropQuantities(c)).map(
+                              ([unit, quantity]) => (
+                              <div key={unit}>
+                                {quantity} {unit}
+                              </div>
+                              )
+                            )
+                          : "—"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -818,14 +941,14 @@ function FinanceDashboard() {
                 className={`fin-tab ${activeTab === "expenses" ? "is-active" : ""}`}
                 onClick={() => setActiveTab("expenses")}
               >
-                Expenses ({expenses.length})
+                Expenses ({expensePagination.total})
               </button>
               <button
                 type="button"
                 className={`fin-tab ${activeTab === "revenues" ? "is-active" : ""}`}
                 onClick={() => setActiveTab("revenues")}
               >
-                Revenues ({revenues.length})
+                Revenues ({revenuePagination.total})
               </button>
             </div>
           </div>
@@ -836,9 +959,7 @@ function FinanceDashboard() {
                 <select
                   aria-label="Filter by category"
                   value={filters.category}
-                  onChange={(e) =>
-                    setFilters({ ...filters, category: e.target.value })
-                  }
+                  onChange={(e) => updateFilters("category", e.target.value)}
                 >
                   <option value="">All Categories</option>
                   {EXPENSE_CATEGORIES.map((c) => (
@@ -853,37 +974,35 @@ function FinanceDashboard() {
                 type="text"
                 placeholder="Filter by crop..."
                 value={filters.cropName}
-                onChange={(e) =>
-                  setFilters({ ...filters, cropName: e.target.value })
-                }
+                onChange={(e) => updateFilters("cropName", e.target.value)}
               />
               <input
                 type="date"
                 aria-label="Start date"
                 value={filters.startDate}
-                onChange={(e) =>
-                  setFilters({ ...filters, startDate: e.target.value })
-                }
+                onChange={(e) => updateFilters("startDate", e.target.value)}
               />
               <input
                 type="date"
                 aria-label="End date"
                 value={filters.endDate}
-                onChange={(e) =>
-                  setFilters({ ...filters, endDate: e.target.value })
-                }
+                onChange={(e) => updateFilters("endDate", e.target.value)}
               />
               <button
                 type="button"
                 className="fin-btn fin-btn--expense fin-btn--sm"
-                onClick={() =>
+                onClick={() => {
+                  setLoading(true);
+                  setError("");
+                  setExpensePage(1);
+                  setRevenuePage(1);
                   setFilters({
                     category: "",
                     cropName: "",
                     startDate: "",
                     endDate: "",
-                  })
-                }
+                  });
+                }}
               >
                 Clear
               </button>
@@ -1044,6 +1163,20 @@ function FinanceDashboard() {
                 </tbody>
               </table>
             </div>
+          )}
+          {!loading && activeTab === "expenses" && (
+            <PaginationControls
+              pagination={expensePagination}
+              onPageChange={changeExpensePage}
+              label="Expense"
+            />
+          )}
+          {!loading && activeTab === "revenues" && (
+            <PaginationControls
+              pagination={revenuePagination}
+              onPageChange={changeRevenuePage}
+              label="Revenue"
+            />
           )}
         </section>
       </div>

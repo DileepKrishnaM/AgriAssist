@@ -18,6 +18,10 @@ const MONTH_NAMES = [
 ];
 
 const round2 = (num) => Math.round((num || 0) * 100) / 100;
+const normalizeCropName = (name) =>
+    typeof name === "string"
+        ? name.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("en-US")
+        : "";
 
 // GET /api/finance/summary
 const getSummary = async (req, res) => {
@@ -262,20 +266,21 @@ const getCropPerformance = async (req, res) => {
 
         const getCropEntry = (cropId, rawName) => {
             const trimmed = typeof rawName === "string" ? rawName.trim() : "";
-            const key = cropId
-                ? `id:${cropId.toString()}`
-                : trimmed
-                ? `name:${trimmed.toLowerCase()}`
+            const normalizedName = normalizeCropName(trimmed);
+            const normalizedCropId = cropId ? cropId.toString().toLowerCase() : "";
+            const key = normalizedCropId
+                ? `id:${normalizedCropId}`
+                : normalizedName
+                ? `name:${normalizedName}`
                 : "general";
             const displayName = trimmed || "General / Unassigned";
 
             if (!cropMap.has(key)) {
                 cropMap.set(key, {
-                    cropId: cropId ? cropId.toString() : null,
+                    cropId: normalizedCropId || null,
                     cropName: displayName,
                     totalExpenses: 0,
                     totalRevenue: 0,
-                    totalQuantitySold: 0,
                     quantityByUnit: {},
                 });
             }
@@ -290,11 +295,9 @@ const getCropPerformance = async (req, res) => {
         for (const rev of revenues) {
             const entry = getCropEntry(rev.cropId, rev.cropName);
             entry.totalRevenue += rev.totalAmount;
-            entry.totalQuantitySold += rev.quantity;
             const unit = rev.quantityUnit || "Kg";
-            entry.quantityByUnit[unit] = round2(
-                (entry.quantityByUnit[unit] || 0) + rev.quantity
-            );
+            entry.quantityByUnit[unit] =
+                (entry.quantityByUnit[unit] || 0) + rev.quantity;
         }
 
         const crops = Array.from(cropMap.values())
@@ -306,6 +309,14 @@ const getCropPerformance = async (req, res) => {
                     totalRevenue > 0
                         ? round2((netProfit / totalRevenue) * 100)
                         : 0;
+                const quantityByUnit = Object.fromEntries(
+                    Object.entries(c.quantityByUnit).map(([unit, quantity]) => [
+                        unit,
+                        round2(quantity),
+                    ])
+                );
+                const quantityEntries = Object.entries(quantityByUnit);
+                const hasSingleQuantityUnit = quantityEntries.length === 1;
                 return {
                     cropId: c.cropId,
                     cropName: c.cropName,
@@ -313,8 +324,15 @@ const getCropPerformance = async (req, res) => {
                     totalRevenue,
                     netProfit,
                     profitMargin,
-                    totalQuantitySold: round2(c.totalQuantitySold),
-                    quantityByUnit: c.quantityByUnit,
+                    totalQuantitySold: hasSingleQuantityUnit
+                        ? quantityEntries[0][1]
+                        : quantityEntries.length === 0
+                        ? 0
+                        : null,
+                    quantityUnit: hasSingleQuantityUnit
+                        ? quantityEntries[0][0]
+                        : null,
+                    quantityByUnit,
                 };
             })
             .sort((a, b) => b.netProfit - a.netProfit);
