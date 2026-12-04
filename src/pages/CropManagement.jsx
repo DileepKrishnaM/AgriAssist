@@ -94,6 +94,7 @@ function CropManagement() {
     expenses: [],
     revenues: [],
   });
+  const [cropActivities, setCropActivities] = useState([]);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [stageDraft, setStageDraft] = useState("");
   const [harvestDateDraft, setHarvestDateDraft] = useState("");
@@ -180,6 +181,7 @@ function CropManagement() {
     setHistory([]);
     setCropFinance(null);
     setCropTransactions({ expenses: [], revenues: [] });
+    setCropActivities([]);
     setStageDraft(crop.currentStage);
     setHarvestDateDraft(dateInput(crop.actualHarvestDate) || today());
     setHistoryNote("");
@@ -187,7 +189,7 @@ function CropManagement() {
     setError("");
     try {
       const config = authConfig();
-      const [cropResponse, historyResponse, financeResponse, expenseResponse, revenueResponse] =
+      const [cropResponse, historyResponse, financeResponse, expenseResponse, revenueResponse, activityResponse] =
         await Promise.all([
           axios.get(`${API_BASE_URL}/crops/${crop._id}`, config),
           axios.get(`${API_BASE_URL}/crops/${crop._id}/history`, config),
@@ -203,6 +205,10 @@ function CropManagement() {
             ...config,
             params: { cropId: crop._id, limit: 5, page: 1 },
           }),
+          axios.get(`${API_BASE_URL}/activities/crop/${crop._id}`, {
+            ...config,
+            params: { limit: 5, page: 1 },
+          }),
         ]);
       setDetails(cropResponse.data.crop);
       setSelectedCrop(cropResponse.data.crop);
@@ -212,6 +218,7 @@ function CropManagement() {
         expenses: expenseResponse.data.expenses || [],
         revenues: revenueResponse.data.revenues || [],
       });
+      setCropActivities(activityResponse.data.activities || []);
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
@@ -508,6 +515,31 @@ function CropManagement() {
                     <div><h4>Recent expenses</h4>{cropTransactions.expenses.length ? cropTransactions.expenses.map((expense) => <p key={expense._id}>{displayDate(expense.date)} · {expense.description} <b>{currency(expense.amount)}</b></p>) : <p className="crop-muted">No expenses linked.</p>}</div>
                     <div><h4>Recent sales</h4>{cropTransactions.revenues.length ? cropTransactions.revenues.map((revenue) => <p key={revenue._id}>{displayDate(revenue.saleDate)} · {revenue.quantity} {revenue.quantityUnit} <b>{currency(revenue.totalAmount)}</b></p>) : <p className="crop-muted">No sales linked.</p>}</div>
                   </div>
+                </div>
+
+                <div className="crop-history">
+                  <div className="crop-panel-header">
+                    <h3>Farming activities</h3>
+                    <Link className="crop-text-button" to={`/activities?cropId=${currentCrop._id}`}>
+                      View all
+                    </Link>
+                  </div>
+                  {cropActivities.length ? (
+                    <ol>
+                      {cropActivities.map((activity) => (
+                        <li key={activity._id}>
+                          <span>{displayDate(activity.activityDate)}</span>
+                          <div>
+                            <strong>{activity.activityType}: {activity.title}</strong>
+                            {activity.description && <p>{activity.description}</p>}
+                            {activity.cost != null && <p>{currency(activity.cost)}</p>}
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="crop-muted">No farming activities recorded for this crop.</p>
+                  )}
                 </div>
 
                 <div className="crop-history">

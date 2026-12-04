@@ -26,6 +26,11 @@ const expenseSchema = new mongoose.Schema(
             ref: "Crop",
             default: null,
         },
+        farmingActivityId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "FarmingActivity",
+            default: null,
+        },
         cropName: {
             type: String,
             trim: true,
@@ -76,6 +81,7 @@ const expenseSchema = new mongoose.Schema(
 expenseSchema.index({ userId: 1, date: -1 });
 expenseSchema.index({ userId: 1, category: 1 });
 expenseSchema.index({ userId: 1, cropId: 1 });
+expenseSchema.index({ userId: 1, farmingActivityId: 1 }, { sparse: true });
 
 module.exports = mongoose.model("Expense", expenseSchema);
 module.exports.EXPENSE_CATEGORIES = EXPENSE_CATEGORIES;

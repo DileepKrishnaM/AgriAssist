@@ -8,6 +8,7 @@ import Weather from "./pages/Weather";
 import CommunityDashboard from "./pages/CommunityDashboard";
 import FinanceDashboard from "./pages/FinanceDashboard";
 import CropManagement from "./pages/CropManagement";
+import FarmingActivities from "./pages/FarmingActivities";
 
 function App() {
   return (
@@ -28,6 +29,7 @@ function App() {
 
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/crops" element={<CropManagement />} />
+        <Route path="/activities" element={<FarmingActivities />} />
         <Route path="/finance" element={<FinanceDashboard />} />
       </Routes>
     </BrowserRouter>
