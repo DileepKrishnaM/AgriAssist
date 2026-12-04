@@ -1,4 +1,5 @@
 const Expense = require("../models/Expense");
+const Crop = require("../models/Crop");
 const {
     EXPENSE_CATEGORIES,
     PAYMENT_METHODS,
@@ -12,6 +13,7 @@ const {
     escapeRegex,
     buildDateRangeFilter,
 } = require("../utils/financeValidation");
+const { resolveOwnedCrop } = require("../utils/financeCrop");
 
 // POST /api/expenses
 const createExpense = async (req, res) => {
@@ -65,21 +67,22 @@ const createExpense = async (req, res) => {
             });
         }
 
-        let validCropId = null;
-        if (cropId !== undefined && cropId !== null && cropId !== "") {
-            if (!isValidObjectId(String(cropId))) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Invalid cropId",
-                });
-            }
-            validCropId = String(cropId);
+        const cropSelection = await resolveOwnedCrop(cropId, req.user._id);
+        if (cropSelection.error) {
+            return res.status(cropSelection.error.status).json({
+                success: false,
+                message: cropSelection.error.message,
+            });
         }
 
         const expense = await Expense.create({
             userId: req.user._id,
-            cropId: validCropId,
-            cropName: typeof cropName === "string" ? cropName.trim() : "",
+            cropId: cropSelection.crop?._id || null,
+            cropName: cropSelection.crop
+                ? cropSelection.crop.cropName
+                : typeof cropName === "string"
+                ? cropName.trim()
+                : "",
             category,
             description: description.trim(),
             amount: Math.round(parsedAmount * 100) / 100,
@@ -354,20 +357,28 @@ const updateExpense = async (req, res) => {
         }
 
         if (cropId !== undefined) {
-            if (cropId === null || cropId === "") {
-                expense.cropId = null;
-            } else if (!isValidObjectId(String(cropId))) {
-                return res.status(400).json({
+            const cropSelection = await resolveOwnedCrop(cropId, req.user._id);
+            if (cropSelection.error) {
+                return res.status(cropSelection.error.status).json({
                     success: false,
-                    message: "Invalid cropId",
+                    message: cropSelection.error.message,
                 });
-            } else {
-                expense.cropId = String(cropId);
             }
-        }
-
-        if (cropName !== undefined) {
-            expense.cropName = typeof cropName === "string" ? cropName.trim() : "";
+            expense.cropId = cropSelection.crop?._id || null;
+            if (cropSelection.crop) expense.cropName = cropSelection.crop.cropName;
+            else {
+                expense.cropName =
+                    typeof cropName === "string" ? cropName.trim() : "";
+            }
+        } else if (expense.cropId) {
+            const crop = await Crop.findOne({
+                _id: expense.cropId,
+                userId: req.user._id,
+            });
+            if (crop) expense.cropName = crop.cropName;
+        } else if (cropName !== undefined) {
+            expense.cropName =
+                typeof cropName === "string" ? cropName.trim() : "";
         }
 
         if (notes !== undefined) {

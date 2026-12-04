@@ -1,4 +1,5 @@
 const Revenue = require("../models/Revenue");
+const Crop = require("../models/Crop");
 const { QUANTITY_UNITS } = require("../models/Revenue");
 const {
     isValidObjectId,
@@ -8,6 +9,7 @@ const {
     escapeRegex,
     buildDateRangeFilter,
 } = require("../utils/financeValidation");
+const { resolveOwnedCrop } = require("../utils/financeCrop");
 
 // POST /api/revenues
 const createRevenue = async (req, res) => {
@@ -22,13 +24,6 @@ const createRevenue = async (req, res) => {
             buyerName,
             notes,
         } = req.body || {};
-
-        if (typeof cropName !== "string" || !cropName.trim()) {
-            return res.status(400).json({
-                success: false,
-                message: "Crop name is required",
-            });
-        }
 
         const parsedQuantity = parsePositiveNumber(quantity);
         if (parsedQuantity === null) {
@@ -61,15 +56,21 @@ const createRevenue = async (req, res) => {
             });
         }
 
-        let validCropId = null;
-        if (cropId !== undefined && cropId !== null && cropId !== "") {
-            if (!isValidObjectId(String(cropId))) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Invalid cropId",
-                });
-            }
-            validCropId = String(cropId);
+        const cropSelection = await resolveOwnedCrop(cropId, req.user._id);
+        if (cropSelection.error) {
+            return res.status(cropSelection.error.status).json({
+                success: false,
+                message: cropSelection.error.message,
+            });
+        }
+        const resolvedCropName = cropSelection.crop
+            ? cropSelection.crop.cropName
+            : cropName;
+        if (typeof resolvedCropName !== "string" || !resolvedCropName.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Crop name is required",
+            });
         }
 
         // Always compute totalAmount server-side, never trust client totalAmount
@@ -78,8 +79,8 @@ const createRevenue = async (req, res) => {
 
         const revenue = await Revenue.create({
             userId: req.user._id,
-            cropId: validCropId,
-            cropName: cropName.trim(),
+            cropId: cropSelection.crop?._id || null,
+            cropName: resolvedCropName.trim(),
             quantity: parsedQuantity,
             quantityUnit,
             pricePerUnit: Math.round(parsedPrice * 100) / 100,
@@ -260,16 +261,6 @@ const updateRevenue = async (req, res) => {
             notes,
         } = req.body || {};
 
-        if (cropName !== undefined) {
-            if (typeof cropName !== "string" || !cropName.trim()) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Crop name cannot be empty",
-                });
-            }
-            revenue.cropName = cropName.trim();
-        }
-
         if (quantity !== undefined) {
             const parsedQuantity = parsePositiveNumber(quantity);
             if (parsedQuantity === null) {
@@ -314,16 +305,40 @@ const updateRevenue = async (req, res) => {
         }
 
         if (cropId !== undefined) {
-            if (cropId === null || cropId === "") {
-                revenue.cropId = null;
-            } else if (!isValidObjectId(String(cropId))) {
+            const cropSelection = await resolveOwnedCrop(cropId, req.user._id);
+            if (cropSelection.error) {
+                return res.status(cropSelection.error.status).json({
+                    success: false,
+                    message: cropSelection.error.message,
+                });
+            }
+            revenue.cropId = cropSelection.crop?._id || null;
+            if (cropSelection.crop) revenue.cropName = cropSelection.crop.cropName;
+            else if (cropName !== undefined) {
+                if (typeof cropName !== "string" || !cropName.trim()) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Crop name cannot be empty",
+                    });
+                }
+                revenue.cropName = cropName.trim();
+            } else {
+                revenue.cropName = "";
+            }
+        } else if (revenue.cropId) {
+            const crop = await Crop.findOne({
+                _id: revenue.cropId,
+                userId: req.user._id,
+            });
+            if (crop) revenue.cropName = crop.cropName;
+        } else if (cropName !== undefined) {
+            if (typeof cropName !== "string" || !cropName.trim()) {
                 return res.status(400).json({
                     success: false,
-                    message: "Invalid cropId",
+                    message: "Crop name cannot be empty",
                 });
-            } else {
-                revenue.cropId = String(cropId);
             }
+            revenue.cropName = cropName.trim();
         }
 
         if (buyerName !== undefined) {

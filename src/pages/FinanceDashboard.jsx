@@ -50,11 +50,13 @@ const emptyExpenseForm = () => ({
   amount: "",
   date: new Date().toISOString().slice(0, 10),
   paymentMethod: "Cash",
+  cropId: "",
   cropName: "",
   notes: "",
 });
 
 const emptyRevenueForm = () => ({
+  cropId: "",
   cropName: "",
   quantity: "",
   quantityUnit: "Quintal",
@@ -109,6 +111,7 @@ function FinanceDashboard() {
   const [year, setYear] = useState(new Date().getFullYear());
   const [breakdown, setBreakdown] = useState([]);
   const [crops, setCrops] = useState([]);
+  const [availableCrops, setAvailableCrops] = useState([]);
   const [recentTransactions, setRecentTransactions] = useState([]);
   const [expenses, setExpenses] = useState([]);
   const [revenues, setRevenues] = useState([]);
@@ -166,7 +169,7 @@ function FinanceDashboard() {
       if (filters.startDate) revParams.startDate = filters.startDate;
       if (filters.endDate) revParams.endDate = filters.endDate;
 
-      const [sumRes, monRes, catRes, cropRes, recRes, expRes, revRes] =
+      const [sumRes, monRes, catRes, cropRes, recRes, expRes, revRes, farmCropRes] =
         await Promise.all([
           axios.get(`${API_BASE_URL}/finance/summary`, { headers }),
           axios.get(`${API_BASE_URL}/finance/monthly`, {
@@ -195,12 +198,17 @@ function FinanceDashboard() {
               limit: TRANSACTIONS_PER_PAGE,
             },
           }),
+          axios.get(`${API_BASE_URL}/crops`, {
+            headers,
+            params: { page: 1, limit: 100 },
+          }),
         ]);
 
       setSummary(sumRes.data.summary);
       setMonthly(monRes.data.monthly || []);
       setBreakdown(catRes.data.breakdown || []);
       setCrops(cropRes.data.crops || []);
+      setAvailableCrops(farmCropRes.data.crops || []);
       setRecentTransactions(recRes.data.transactions || []);
       setExpenses(expRes.data.expenses || []);
       setRevenues(revRes.data.revenues || []);
@@ -371,6 +379,7 @@ function FinanceDashboard() {
       amount: String(exp.amount),
       date: formatDateInput(exp.date),
       paymentMethod: exp.paymentMethod || "Cash",
+      cropId: exp.cropId ? String(exp.cropId._id || exp.cropId) : "",
       cropName: exp.cropName || "",
       notes: exp.notes || "",
     });
@@ -381,6 +390,7 @@ function FinanceDashboard() {
     setEditingRevenueId(rev._id);
     setEditingExpenseId(null);
     setRevenueForm({
+      cropId: rev.cropId ? String(rev.cropId._id || rev.cropId) : "",
       cropName: rev.cropName,
       quantity: String(rev.quantity),
       quantityUnit: rev.quantityUnit || "Quintal",
@@ -390,6 +400,24 @@ function FinanceDashboard() {
       notes: rev.notes || "",
     });
     setActiveForm("revenue");
+  };
+
+  const updateExpenseCrop = (cropId) => {
+    const crop = availableCrops.find((item) => item._id === cropId);
+    setExpenseForm((current) => ({
+      ...current,
+      cropId,
+      cropName: crop ? crop.cropName : current.cropName,
+    }));
+  };
+
+  const updateRevenueCrop = (cropId) => {
+    const crop = availableCrops.find((item) => item._id === cropId);
+    setRevenueForm((current) => ({
+      ...current,
+      cropId,
+      cropName: crop ? crop.cropName : current.cropName,
+    }));
   };
 
   const maxMonthlyValue = Math.max(
@@ -413,6 +441,9 @@ function FinanceDashboard() {
           </div>
 
           <div className="fin-actions">
+            <Link to="/crops" className="fin-btn fin-btn--expense">
+              Manage Crops
+            </Link>
             <button
               type="button"
               className="fin-btn fin-btn--expense"
@@ -534,12 +565,35 @@ function FinanceDashboard() {
                 </div>
 
                 <div className="fin-field">
-                  <label htmlFor="exp-crop">Crop (Optional)</label>
+                  <label htmlFor="exp-crop-id">Link to managed crop (Optional)</label>
+                  <select
+                    id="exp-crop-id"
+                    value={expenseForm.cropId}
+                    onChange={(e) => updateExpenseCrop(e.target.value)}
+                  >
+                    <option value="">No linked crop</option>
+                    {expenseForm.cropId &&
+                      !availableCrops.some((crop) => crop._id === expenseForm.cropId) && (
+                        <option value={expenseForm.cropId}>
+                          Existing linked crop
+                        </option>
+                      )}
+                    {availableCrops.map((crop) => (
+                      <option key={crop._id} value={crop._id}>
+                        {crop.cropName} · {crop.season} · {crop.status}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="fin-field">
+                  <label htmlFor="exp-crop">Crop name (Optional)</label>
                   <input
                     id="exp-crop"
                     type="text"
-                    placeholder="e.g. Wheat, Rice"
+                    placeholder="Optional name when not linking a crop"
                     value={expenseForm.cropName}
+                    disabled={Boolean(expenseForm.cropId)}
                     onChange={(e) =>
                       setExpenseForm({ ...expenseForm, cropName: e.target.value })
                     }
@@ -598,12 +652,35 @@ function FinanceDashboard() {
             <form onSubmit={handleRevenueSubmit}>
               <div className="fin-form-grid">
                 <div className="fin-field">
+                  <label htmlFor="rev-crop-id">Link to managed crop (Optional)</label>
+                  <select
+                    id="rev-crop-id"
+                    value={revenueForm.cropId}
+                    onChange={(e) => updateRevenueCrop(e.target.value)}
+                  >
+                    <option value="">No linked crop</option>
+                    {revenueForm.cropId &&
+                      !availableCrops.some((crop) => crop._id === revenueForm.cropId) && (
+                        <option value={revenueForm.cropId}>
+                          Existing linked crop
+                        </option>
+                      )}
+                    {availableCrops.map((crop) => (
+                      <option key={crop._id} value={crop._id}>
+                        {crop.cropName} · {crop.season} · {crop.status}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="fin-field">
                   <label htmlFor="rev-crop">Crop Name</label>
                   <input
                     id="rev-crop"
                     type="text"
-                    required
-                    placeholder="e.g. Wheat"
+                    required={!revenueForm.cropId}
+                    disabled={Boolean(revenueForm.cropId)}
+                    placeholder="Select a crop or enter a name"
                     value={revenueForm.cropName}
                     onChange={(e) =>
                       setRevenueForm({ ...revenueForm, cropName: e.target.value })

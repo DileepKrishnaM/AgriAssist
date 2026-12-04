@@ -1,6 +1,10 @@
 const Expense = require("../models/Expense");
 const Revenue = require("../models/Revenue");
-const { buildDateRangeFilter } = require("../utils/financeValidation");
+const Crop = require("../models/Crop");
+const {
+    buildDateRangeFilter,
+    isValidObjectId,
+} = require("../utils/financeValidation");
 
 const MONTH_NAMES = [
     "Jan",
@@ -26,7 +30,7 @@ const normalizeCropName = (name) =>
 // GET /api/finance/summary
 const getSummary = async (req, res) => {
     try {
-        const { startDate, endDate } = req.query;
+        const { startDate, endDate, cropId } = req.query;
         const { range: dateRange, error: dateError } = buildDateRangeFilter(
             startDate,
             endDate
@@ -37,6 +41,26 @@ const getSummary = async (req, res) => {
 
         const expenseMatch = { userId: req.user._id };
         const revenueMatch = { userId: req.user._id };
+        if (cropId) {
+            if (!isValidObjectId(String(cropId))) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid cropId",
+                });
+            }
+            const crop = await Crop.findOne({
+                _id: String(cropId),
+                userId: req.user._id,
+            }).select("_id");
+            if (!crop) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Crop not found",
+                });
+            }
+            expenseMatch.cropId = crop._id;
+            revenueMatch.cropId = crop._id;
+        }
         if (dateRange) {
             expenseMatch.date = dateRange;
             revenueMatch.saleDate = dateRange;

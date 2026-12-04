@@ -18,6 +18,7 @@ const communityRoutes = require("./routes/communityRoutes");
 const expenseRoutes = require("./routes/expenseRoutes");
 const revenueRoutes = require("./routes/revenueRoutes");
 const financeRoutes = require("./routes/financeRoutes");
+const cropRoutes = require("./routes/cropRoutes");
 
 // ===============================
 // Connect Database
@@ -32,7 +33,21 @@ const app = express();
 // ===============================
 // Middlewares
 // ===============================
-app.use(cors());
+const corsOrigins = (process.env.CORS_ORIGINS || "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+app.use(
+    cors({
+        origin: (origin, callback) => {
+            callback(null, !origin || corsOrigins.includes(origin));
+        },
+        methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allowedHeaders: ["Authorization", "Content-Type"],
+        optionsSuccessStatus: 204,
+    })
+);
 app.use(express.json());
 
 // ===============================
@@ -54,6 +69,7 @@ app.use("/api/community", communityRoutes);
 app.use("/api/expenses", expenseRoutes);
 app.use("/api/revenues", revenueRoutes);
 app.use("/api/finance", financeRoutes);
+app.use("/api/crops", cropRoutes);
 
 // ===============================
 // Handle Invalid Routes

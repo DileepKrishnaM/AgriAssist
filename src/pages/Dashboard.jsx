@@ -202,6 +202,52 @@ function Dashboard() {
                 </svg>
               </span>
             </Link>
+
+            <Link to="/crops" className="dash-card dash-card--finance">
+              <div className="dash-card-top">
+                <div className="dash-card-icon dash-card-icon--community">
+                  <svg
+                    width="28"
+                    height="28"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 21V10" />
+                    <path d="M12 13c-5 0-8-2.5-8-7 5 0 8 2.5 8 7Z" />
+                    <path d="M12 16c5 0 8-2.5 8-7-5 0-8 2.5-8 7Z" />
+                  </svg>
+                </div>
+                <span className="dash-card-badge">Farm planning</span>
+              </div>
+
+              <h3>Crop Management</h3>
+              <p>
+                Register crops, follow their growth stages, and review their
+                linked expenses and sales.
+              </p>
+
+              <span className="dash-card-cta">
+                Manage crops
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </span>
+            </Link>
           </div>
         </section>
       </div>
