@@ -1,4 +1,11 @@
-require("dotenv").config();
+const path = require("path");
+
+require("dotenv").config({
+    path: [
+        path.resolve(__dirname, ".env"),
+        path.resolve(__dirname, "../.env"),
+    ],
+});
 
 const express = require("express");
 const cors = require("cors");
@@ -8,6 +15,11 @@ const authRoutes = require("./routes/authRoutes");
 
 const weatherRoutes = require("./routes/weatherRoutes");
 const communityRoutes = require("./routes/communityRoutes");
+const expenseRoutes = require("./routes/expenseRoutes");
+const revenueRoutes = require("./routes/revenueRoutes");
+const financeRoutes = require("./routes/financeRoutes");
+const cropRoutes = require("./routes/cropRoutes");
+const farmingActivityRoutes = require("./routes/farmingActivityRoutes");
 
 // ===============================
 // Connect Database
@@ -22,7 +34,21 @@ const app = express();
 // ===============================
 // Middlewares
 // ===============================
-app.use(cors());
+const corsOrigins = (process.env.CORS_ORIGINS || "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+app.use(
+    cors({
+        origin: (origin, callback) => {
+            callback(null, !origin || corsOrigins.includes(origin));
+        },
+        methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allowedHeaders: ["Authorization", "Content-Type"],
+        optionsSuccessStatus: 204,
+    })
+);
 app.use(express.json());
 
 // ===============================
@@ -41,6 +67,11 @@ app.get("/", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/weather", weatherRoutes);
 app.use("/api/community", communityRoutes);
+app.use("/api/expenses", expenseRoutes);
+app.use("/api/revenues", revenueRoutes);
+app.use("/api/finance", financeRoutes);
+app.use("/api/crops", cropRoutes);
+app.use("/api/activities", farmingActivityRoutes);
 
 // ===============================
 // Handle Invalid Routes
