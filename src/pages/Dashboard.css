@@ -83,6 +83,12 @@
   border-radius: 999px;
 }
 
+.dash-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 /* Hero Banner */
 .dash-hero {
   position: relative;

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import NotificationBell from "../components/NotificationBell";
 import "./Dashboard.css";
 
 function getUserName() {
@@ -43,7 +44,10 @@ function Dashboard() {
             </span>
             <span>AgriAssist</span>
           </div>
-          <span className="dash-date">{today}</span>
+          <div className="dash-nav-actions">
+            <NotificationBell />
+            <span className="dash-date">{today}</span>
+          </div>
         </nav>
 
         <header className="dash-hero">
@@ -277,6 +281,50 @@ function Dashboard() {
               </p>
               <span className="dash-card-cta">
                 Open activities
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </span>
+            </Link>
+
+            <Link to="/reminders" className="dash-card dash-card--finance">
+              <div className="dash-card-top">
+                <div className="dash-card-icon dash-card-icon--community">
+                  <svg
+                    width="28"
+                    height="28"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="5" width="18" height="16" rx="2" />
+                    <path d="M16 3v4M8 3v4M3 10h18" />
+                    <path d="m9 15 2 2 4-4" />
+                  </svg>
+                </div>
+                <span className="dash-card-badge">Schedule</span>
+              </div>
+              <h3>Reminders</h3>
+              <p>
+                Plan upcoming farm tasks, set recurring schedules, and keep a
+                history of completed work.
+              </p>
+              <span className="dash-card-cta">
+                View reminders
                 <svg
                   width="16"
                   height="16"
