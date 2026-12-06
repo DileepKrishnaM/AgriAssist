@@ -1,7 +1,6 @@
-import { Link, useNavigate } from "react-router-dom";
-import NotificationBell from "../components/NotificationBell";
-import { notifyAuthenticationChanged } from "../context/notificationAuth";
-import "./Dashboard.css";
+import { Link } from "react-router-dom";
+import DashboardShell from "../components/DashboardShell";
+import { useAdminAccess } from "../context/useAdminAccess";
 
 function getUserName() {
   try {
@@ -15,68 +14,11 @@ function getUserName() {
 }
 
 function Dashboard() {
-  const navigate = useNavigate();
   const userName = getUserName();
-  const today = new Date().toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-
-  const handleLogout = () => {
-    if (!window.confirm("Log out of AgriAssist?")) return;
-
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    notifyAuthenticationChanged();
-    navigate("/login", { replace: true });
-  };
-
+  const { status } = useAdminAccess();
   return (
-    <div className="dash">
-      <div className="dash-inner">
-        <nav className="dash-nav" aria-label="Primary">
-          <div className="dash-brand">
-            <span className="dash-brand-mark" aria-hidden="true">
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
-                <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
-              </svg>
-            </span>
-            <span>AgriAssist</span>
-          </div>
-          <div className="dash-nav-actions">
-            <button type="button" className="dash-logout" onClick={handleLogout}>
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M10 17l5-5-5-5M15 12H3m9-8h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7" />
-              </svg>
-              Logout
-            </button>
-            <NotificationBell />
-            <span className="dash-date">{today}</span>
-          </div>
-        </nav>
-
+    <DashboardShell>
+        {status === "allowed" && <Link className="dash-logout" to="/admin/dashboard">Admin Dashboard →</Link>}
         <header className="dash-hero">
           <div className="dash-hero-content">
             <span className="dash-pill">Smart Farming Hub</span>
@@ -375,8 +317,7 @@ function Dashboard() {
             </Link>
           </div>
         </section>
-      </div>
-    </div>
+    </DashboardShell>
   );
 }
 

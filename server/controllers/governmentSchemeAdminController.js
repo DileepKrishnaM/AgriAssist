@@ -82,7 +82,6 @@ function clearVerification(scheme) {
     scheme.set({ verifiedBy: undefined, lastVerifiedAt: undefined, publishedAt: undefined });
 }
 
-// These handlers remain unmounted until the application has an admin route policy.
 // The actor comes from the existing authentication middleware's database-backed user.
 const adminHandler = (handler) => schemeHandler(async (req, res) => {
     if (!req.user?._id) return res.status(401).json({ success: false, message: "Authentication required" });
@@ -114,6 +113,10 @@ const createScheme = adminHandler(async (req, res, actor) => {
 const changeScheme = (change) => adminHandler(async (req, res, actor) => {
     const scheme = await GovernmentScheme.findOne({ _id: schemeId(req), deletedAt: null });
     if (!scheme) return schemeNotFound(res);
+    const expected = req.query?.expectedVersion;
+    if (expected !== undefined && expected !== String(scheme.__v)) {
+        return res.status(409).json({ success: false, message: "Scheme changed. Reload and review again." });
+    }
     change(scheme, req.body, actor);
     scheme.updatedBy = actor;
     await scheme.save();

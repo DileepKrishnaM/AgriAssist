@@ -28,7 +28,7 @@ router.post("/login", login);
 // ===============================
 router.get("/profile", protect, (req, res) => {
 
-    res.status(200).json({
+    res.set("Cache-Control", "no-store").status(200).json({
         success: true,
         message: "Profile fetched successfully",
         user: req.user,

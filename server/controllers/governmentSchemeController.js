@@ -8,14 +8,18 @@ const {
 const options = (labels) =>
     Object.entries(labels).map(([id, label]) => ({ id, label }));
 
-const getSchemes = schemeHandler(async (req, res) =>
-    res.json({ success: true, ...await listSchemes(req.query) }));
+const {markBookmarks} = require("./schemeBookmarkController");
+const getSchemes = schemeHandler(async (req, res) => {
+    const result = await listSchemes(req.query);
+    return res.json({success:true,...result,schemes:await markBookmarks(req,result.schemes)});
+});
 
 const getSchemeById = schemeHandler(async (req, res) => {
     const scheme = await GovernmentScheme.findOne({ ...publishedFilter, _id: schemeId(req) })
         .select(publicProjection).lean();
     if (!scheme) return schemeNotFound(res);
-    return res.json({ success: true, scheme });
+    const [marked] = await markBookmarks(req,[scheme]);
+    return res.json({ success: true, scheme:marked });
 });
 
 const getSchemeCategories = (_req, res) =>

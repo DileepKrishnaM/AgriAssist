@@ -30,3 +30,8 @@
 .gs-page dialog::backdrop{background:#10291fd1}
 .gs-page aside{padding:14px;border-radius:10px}
 @media(max-width:520px){.gs-page dl{gap:6px}.gs-page dl div{padding:9px}.gs-page dt{font-size:.9rem}}
+
+.gs-page .gs-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-block:16px; }
+.gs-page .gs-bookmark { display:inline-flex; align-items:center; gap:6px; }
+.gs-page :is(.gs-tabs button,.gs-bookmark)[aria-pressed=false] { background:white; color:#19583f; border:1px solid currentColor; }
+.gs-page :is(.gs-tabs button,.gs-bookmark):hover:not(:disabled) { box-shadow:0 0 0 2px #748c80; }

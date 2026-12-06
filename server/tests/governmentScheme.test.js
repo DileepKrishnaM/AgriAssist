@@ -32,7 +32,7 @@ async function request(handler, overrides = {}) {
         status(code) { this.statusCode = code; return this; },
         json(body) { this.body = body; return this; },
     };
-    await handler({ params: { id }, query: {}, body: {}, headers: {}, ...overrides }, res);
+    await handler({ user: [farmer.getSchemes, farmer.getSchemeById].includes(handler) ? { _id: id } : undefined, params: { id }, query: {}, body: {}, headers: {}, ...overrides }, res);
     return res;
 }
 
@@ -49,10 +49,8 @@ function stubSave(t) {
 function matches(record, query) {
     return Object.entries(query).every(([key, value]) => {
         if (key === "$or") return value.some((branch) => matches(record, branch));
-        if (key === "$text") {
-            const content = [record.name, record.shortName, record.description].join(" ").toLowerCase();
-            return value.$search.toLowerCase().split(" ").some((word) => content.includes(word));
-        }
+        if (key === "$and") return value.every((branch) => matches(record, branch));
+        if (value instanceof RegExp) return typeof record[key] === "string" && value.test(record[key]);
         if (value?.$size !== undefined) return record[key]?.length === value.$size;
         if (Array.isArray(record[key])) return record[key].includes(value);
         return record[key] === value;
@@ -76,6 +74,7 @@ for (const [index, status] of ["unverified", "inactive", "expired", "active"].en
 }
 
 function stubReads(t) {
+    t.mock.method(require("../models/SchemeBookmark"), "find", ()=>({select:()=>({lean:async()=>[]})}));
     t.mock.method(Scheme, "find", (filter) => {
         let schemes = records.filter((record) => matches(record, filter));
         const query = {
@@ -160,16 +159,13 @@ test("list combines nationwide, state-level and state-restricted central schemes
     assert.deepEqual(empty.body.pagination, { page: 1, limit: 100, total: 0, totalPages: 1 });
 });
 
-test("list tokenizes search and rejects malformed, injected and unknown query values", async (t) => {
+test("list rejects malformed, injected and unknown query values", async (t) => {
     stubReads(t);
-    const res = await request(farmer.getSchemes, { query: { search: '"water" -' } });
-    assert.equal(res.body.pagination.total, 1);
-    assert.deepEqual(Scheme.find.mock.calls[0].arguments[0].$text, { $search: "water" });
     for (const search of ["National", "fixture"]) {
         assert.ok((await request(farmer.getSchemes, { query: { search } })).body.pagination.total > 0);
     }
     for (const query of [
-        { search: { $ne: "" } }, { search: "x".repeat(121) }, { search: ".*" },
+        { search: { $ne: "" } }, { search: "x".repeat(121) }, { search: "\0" },
         { state: ["IN-TS"] }, { state: "IN-XX" }, { category: "constructor" },
         { governmentLevel: "wrong" }, { page: "2x" }, { limit: "0" },
         { sort: "$where" }, { order: "random" }, { status: "active" },
@@ -199,12 +195,12 @@ test("detail, listing and summary share the published visibility policy", async 
     assert.equal((await adminRequest(admin.adminListSchemes)).body.pagination.total, records.length);
 });
 
-test("router uses Bearer protection, publishes read-only routes and exposes option labels", async () => {
+test("router uses Bearer protection, exposes directory and bookmark routes and exposes option labels", async () => {
     assert.equal(router.stack[0].handle, protect);
     assert.equal((await request(protect)).statusCode, 401);
-    assert.deepEqual(router.stack.slice(1).map(({ route }) => [route.path, Object.keys(route.methods)]), [
+    assert.deepEqual(router.stack.filter(l=>l.route).map(({ route }) => [route.path, Object.keys(route.methods)]), [
         ["/", ["get"]], ["/categories", ["get"]], ["/states", ["get"]],
-        ["/summary", ["get"]], ["/:id", ["get"]],
+        ["/summary", ["get"]], ["/bookmarks",["get"]], ["/:id/bookmark",["post"]], ["/:id/bookmark",["delete"]], ["/:id", ["get"]],
     ]);
     const states = (await request(farmer.getSchemeStates)).body.states;
     assert.equal(states.length, 36);
@@ -289,4 +285,48 @@ test("duplicate slugs and concurrent changes return sanitized conflicts", async 
     const conflict = await adminRequest(admin.updateScheme, { body: { shortName: "Test" } });
     assert.equal(conflict.statusCode, 409);
     assert.doesNotMatch(conflict.body.message, /Internal/);
+});
+
+test("stale review cannot mutate or publish a newer version", async t => {
+    t.mock.method(Scheme, "findOne", async () => Scheme.hydrate({ ...fixture, _id:id, sourceUrls, __v:2 }));
+    stubSave(t);
+    for (const handler of [admin.updateScheme, admin.verifyScheme, admin.changeSchemeStatus, admin.deleteScheme]) {
+        assert.equal((await adminRequest(handler, {query:{expectedVersion:"1"}})).statusCode,409);
+    }
+    assert.equal((await adminRequest(admin.verifyScheme,{query:{expectedVersion:"2"}})).statusCode,200);
+});
+
+test("literal search from first character across all three fields respects publication", async t => {
+    stubReads(t);
+    for (const [search,total] of [["w",1],["  WaT  ",1],["aTiOnAl",1],["A Nat",1],["iXtUr",5],["",5],["   ",5],[".*",0],["x".repeat(120),0]]) {
+        const query = { search };
+        const {body} = await request(farmer.getSchemes,{query});
+        assert.equal(body.pagination.total,total,search);
+        assert.equal(body.schemes.length,total);
+        assert.ok(body.schemes.every(s=>s.status==="active" && !s.deletedAt));
+        assert.equal((await request(farmer.getSchemeSummary,{query})).body.summary.total,total);
+    }
+});
+
+test("regex metacharacters match only literal punctuation", () => {
+    const { buildSchemeFilter } = require("../utils/governmentSchemeQueries");
+    for (const search of [".*","[","(a+)+","a|b","^$","{2}","?","\\d","$ne"]) {
+        const filter = buildSchemeFilter({search});
+        assert.ok(matches({...records[0],name:"prefix "+search+" suffix"},filter));
+        assert.ok(!matches(records[0],filter));
+    }
+});
+
+test("partial matches intersect state and other filters before sorting and pagination",async t=>{
+    stubReads(t);
+    const query={search:"iXt",state:"IN-TS",category:"irrigation",governmentLevel:"central",order:"desc",page:"2",limit:"1"};
+    const {body}=await request(farmer.getSchemes,{query});
+    assert.deepEqual(body.pagination,{page:2,limit:1,total:2,totalPages:2});
+    assert.equal(body.schemes[0].name,"A National");
+    const restricted=await request(farmer.getSchemes,{query:{...query,page:"1",search:"sTri"}});
+    assert.deepEqual(restricted.body.schemes.map(s=>s.name),["B Restricted"]);
+    const result=await adminRequest(admin.adminListSchemes,{query:{...query,page:"1",status:"unverified",search:"aTe"}});
+    assert.equal(result.body.pagination.total,1);
+    assert.equal(result.body.schemes[0].status,"unverified");
+    assert.equal((await adminRequest(admin.adminListSchemes,{query:{search:{$ne:null}}})).statusCode,400);
 });

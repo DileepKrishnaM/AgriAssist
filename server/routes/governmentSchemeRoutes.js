@@ -6,10 +6,15 @@ const {
 
 const router = express.Router();
 router.use(protect);
+router.use((_req,res,next)=>{res.set("Cache-Control","private, no-store");next();});
 router.get("/", getSchemes);
 router.get("/categories", getSchemeCategories);
 router.get("/states", getSchemeStates);
 router.get("/summary", getSchemeSummary);
+const bookmarks = require("../controllers/schemeBookmarkController");
+router.get("/bookmarks", bookmarks.list);
+router.post("/:id/bookmark", bookmarks.save);
+router.delete("/:id/bookmark", bookmarks.remove);
 router.get("/:id", getSchemeById);
 
 module.exports = router;

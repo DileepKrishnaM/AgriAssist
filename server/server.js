@@ -78,6 +78,7 @@ app.use("/api/activities", farmingActivityRoutes);
 app.use("/api/reminders", reminderRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/schemes", governmentSchemeRoutes);
+app.use("/api/admin/schemes", require("./routes/governmentSchemeAdminRoutes"));
 
 // ===============================
 // Handle Invalid Routes

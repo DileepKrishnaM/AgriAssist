@@ -31,10 +31,11 @@ function buildSchemeFilter(query, admin = false) {
         const text = query.search.trim();
         if (text.length > 120) throw new SchemeInputError("Search is limited to 120 characters");
         if (text) {
-            // Tokenize the input so MongoDB never receives user-supplied text operators.
-            const words = text.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu);
-            if (!words) throw new SchemeInputError("Search must contain a letter or number");
-            filter.$text = { $search: words.join(" ") };
+            if (text.includes("\0")) throw new SchemeInputError("Invalid search character");
+            const literal = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const pattern = new RegExp(literal, "i");
+            // Keep the state applicability alternatives independent of the search alternatives.
+            filter.$and = [{ $or: [{ name: pattern }, { shortName: pattern }, { description: pattern }] }];
         }
     }
     if (query.category !== undefined) {
@@ -61,7 +62,7 @@ function buildSchemeFilter(query, admin = false) {
     return filter;
 }
 
-async function listSchemes(query, admin = false) {
+function listOptions(query, admin = false, saved = false) {
     const keys = [...searchKeys, "page", "limit", "sort", "order"];
     if (admin) keys.push("status");
     validateQuery(query, keys);
@@ -71,12 +72,17 @@ async function listSchemes(query, admin = false) {
         }
     }
     const { page, limit, skip } = parsePagination(query);
-    const { sort = "name", order = "asc" } = query;
-    if (!sortFields.includes(sort) || !["asc", "desc"].includes(order)) {
+    const { sort = saved ? "savedAt" : "name", order = sort === "savedAt" ? "desc" : "asc" } = query;
+    if (!(sortFields.includes(sort) || (saved && sort === "savedAt")) || !["asc", "desc"].includes(order)) {
         throw new SchemeInputError("Invalid sort field or order");
     }
     const direction = order === "asc" ? 1 : -1;
     const filter = buildSchemeFilter(query, admin);
+    return {filter,page,limit,skip,sort,direction};
+}
+
+async function listSchemes(query, admin = false) {
+    const {filter,page,limit,skip,sort,direction} = listOptions(query,admin);
     const results = GovernmentScheme.find(filter)
         .sort({ [sort]: direction, _id: direction }).skip(skip).limit(limit);
     if (!admin) results.select(publicProjection);
@@ -119,6 +125,7 @@ const schemeHandler = (handler) => async (req, res) => {
 };
 
 module.exports = {
+    listOptions,
     publishedFilter, publicProjection, searchKeys, validateQuery, buildSchemeFilter,
     listSchemes, schemeId, schemeNotFound, schemeHandler, SchemeInputError,
 };
