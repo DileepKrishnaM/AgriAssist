@@ -1,5 +1,6 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import NotificationBell from "../components/NotificationBell";
+import { notifyAuthenticationChanged } from "../context/notificationAuth";
 import "./Dashboard.css";
 
 function getUserName() {
@@ -14,6 +15,7 @@ function getUserName() {
 }
 
 function Dashboard() {
+  const navigate = useNavigate();
   const userName = getUserName();
   const today = new Date().toLocaleDateString("en-IN", {
     weekday: "long",
@@ -21,6 +23,15 @@ function Dashboard() {
     month: "short",
     year: "numeric",
   });
+
+  const handleLogout = () => {
+    if (!window.confirm("Log out of AgriAssist?")) return;
+
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    notifyAuthenticationChanged();
+    navigate("/login", { replace: true });
+  };
 
   return (
     <div className="dash">
@@ -45,6 +56,22 @@ function Dashboard() {
             <span>AgriAssist</span>
           </div>
           <div className="dash-nav-actions">
+            <button type="button" className="dash-logout" onClick={handleLogout}>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M10 17l5-5-5-5M15 12H3m9-8h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7" />
+              </svg>
+              Logout
+            </button>
             <NotificationBell />
             <span className="dash-date">{today}</span>
           </div>
@@ -297,6 +324,12 @@ function Dashboard() {
               </span>
             </Link>
 
+            <Link to="/government-schemes" className="dash-card dash-card--finance">
+              <div className="dash-card-top"><span className="dash-card-icon" aria-hidden="true">🏛️</span></div>
+              <h3>Government Schemes</h3>
+              <p>Explore published farm support and check official guidance for your state.</p>
+              <span className="dash-card-cta">Browse schemes →</span>
+            </Link>
             <Link to="/reminders" className="dash-card dash-card--finance">
               <div className="dash-card-top">
                 <div className="dash-card-icon dash-card-icon--community">

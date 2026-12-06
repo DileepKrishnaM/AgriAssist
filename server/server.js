@@ -22,6 +22,7 @@ const cropRoutes = require("./routes/cropRoutes");
 const farmingActivityRoutes = require("./routes/farmingActivityRoutes");
 const reminderRoutes = require("./routes/reminderRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const governmentSchemeRoutes = require("./routes/governmentSchemeRoutes");
 
 // ===============================
 // Connect Database
@@ -76,6 +77,7 @@ app.use("/api/crops", cropRoutes);
 app.use("/api/activities", farmingActivityRoutes);
 app.use("/api/reminders", reminderRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/schemes", governmentSchemeRoutes);
 
 // ===============================
 // Handle Invalid Routes
